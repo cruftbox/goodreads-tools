@@ -141,7 +141,6 @@ You can also run the features directly from the command line — see the per-fea
 
 ## Troubleshooting
 
-- **Year in Books fails with a Playwright / browser error.** You probably skipped `python -m playwright install chromium` during install. Run it.
 - **BookHive sync can't sign in.** Check `bsky_handle` and `bsky_app_password` in `config.local.json`, and that the app password hasn't been revoked in Bluesky's settings.
 - **Anything else.** Paste the error into an LLM coding assistant. Most install/runtime issues are environment-specific and fall well within what these assistants can debug.
 
