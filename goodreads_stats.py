@@ -570,21 +570,13 @@ def _split_title_series(title: str) -> tuple:
 
 
 def _gridline_levels(max_books: int) -> list:
-    """Return a list of (value, percent_from_bottom, label) tuples for the
-    chart's dotted gridlines. Positions match the actual bar-stack geometry
-    in the CSS: each spine is 16px tall with a 2px gap, in a 200px-tall chart
-    container. So a V-spine bar's top sits at (V*16 + (V-1)*2) px from the
-    chart bottom. The peak value is always labeled so the scale is unambiguous.
+    """Return the chart's dotted gridlines as {value, label} dicts. The
+    template places each one at the top of a V-spine bar using the same
+    --spine-h and --spine-gap as the bars. The peak value is always labeled
+    so the scale is unambiguous.
     """
     if max_books <= 0:
         return []
-    chart_h = 200  # px; must match .chart height in the template
-    spine_h = 16
-    gap = 2
-
-    def position_pct(v: int) -> float:
-        bar_top_px = v * spine_h + max(0, v - 1) * gap
-        return round(100.0 * bar_top_px / chart_h, 2)
 
     values = []
     # One intermediate gridline at roughly the midpoint when there's room.
@@ -598,7 +590,6 @@ def _gridline_levels(max_books: int) -> list:
     for v in values:
         levels.append({
             "value": v,
-            "percent": position_pct(v),
             "label": str(v),
         })
     return levels
