@@ -46,7 +46,7 @@ No credentials are needed. Set `first_name` in config to title the report "*Name
 **Using the web UI:** pick a date range and a style (Classic, Holiday / year-end, or Mid-year library), then click *Generate*. Non-classic styles add their name to the output filenames.
 
 <p align="center">
-  <img src="docs/web-ui-preview.png" alt="The local web UI after generating a Year in Books report — shows the Generate Year in Books button and the resulting HTML / PDF / Web PNG / Social Card PNG download links" width="500">
+  <img src="docs/web-ui-preview.png" alt="The local web UI: a Goodreads import card for choosing the export file, a Sync to BookHive card with Preview and Apply, and a Generate Year in Books card with start and end dates and a style selector" width="500">
 </p>
 
 ---
