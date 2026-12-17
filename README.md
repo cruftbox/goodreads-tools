@@ -5,11 +5,11 @@ I'm a reader who likes to track what I've read. These are a couple of tools I bu
 Two features:
 
 - **Year in Books report** — a stable script that pulls your Goodreads read shelf and renders a one-page editorial-style summary (HTML / PDF / web PNG / social PNG) covering the **last 12 months on a rolling basis** — no need to wait for Goodreads' traditional year-end recap.
-- **Goodreads → StoryGraph sync** — a complete hack to mirror rated books from Goodreads into StoryGraph. StoryGraph doesn't have a public API, so the script drives a real browser session with Selenium. It mostly works.
+- **Goodreads → StoryGraph sync** (deprecated) — a complete hack to mirror recently read books from Goodreads into StoryGraph by driving a real browser session with Selenium. It is no longer maintained and has been removed from the web UI; the script is still in the repo.
 
 Only tested on Windows 11, but should work on macOS and Linux with Python and Chrome installed.
 
-> **Tip:** an LLM coding assistant (Claude Code, ChatGPT, Cursor, etc.) is genuinely helpful when installing or debugging this — especially the sync feature, which is browser-driven and can break in interesting ways on new machines. If something doesn't work, paste the error into your assistant of choice.
+> **Tip:** an LLM coding assistant (Claude Code, ChatGPT, Cursor, etc.) is genuinely helpful when installing or debugging this — especially the browser-based rendering, which can break in interesting ways on new machines. If something doesn't work, paste the error into your assistant of choice.
 
 ---
 
@@ -50,13 +50,13 @@ No credentials are needed. Set `first_name` in config to title the report "*Name
 
 ---
 
-## Feature: Goodreads → StoryGraph sync
+## Feature: Goodreads → StoryGraph sync (deprecated)
+
+> **Deprecated.** This feature is no longer maintained and is not in the web UI. `book_sync.py` remains in the repo and can still be run from the command line, but it may break without notice as StoryGraph changes its site.
 
 > This one is a complete hack. StoryGraph doesn't expose a public API, so the only way to push books into it programmatically is to drive a real browser session and click through the UI. The script uses Selenium to do exactly that. It works on my machine; your mileage may vary.
 
 It reads the same Goodreads library export as Year in Books (the newest `goodreads_library_export*.csv` in the project directory; Goodreads no longer offers RSS feeds) and mirrors books on your read shelf whose read date is within the last 30 days into your StoryGraph reading journal, with the correct completion date. Export from Goodreads before syncing so recent books are in the file. Books with no read date set are skipped. The 30-day window is `SYNC_WINDOW_DAYS` at the top of `book_sync.py`.
-
-**Run from the web UI:** click *Sync to StoryGraph*. Chrome will open and you can watch it work. The log streams to the page.
 
 **Run from the command line:**
 
@@ -64,14 +64,14 @@ It reads the same Goodreads library export as Year in Books (the newest `goodrea
 python book_sync.py
 ```
 
-Either way, a `sync_log.txt` file in the project directory captures everything for later inspection.
+Chrome will open and you can watch it work. A `sync_log.txt` file in the project directory captures everything for later inspection.
 
 ---
 
 ## Prerequisites
 
 - Python 3.8 or higher
-- Google Chrome installed (used by both features)
+- Google Chrome installed (only for the deprecated StoryGraph sync)
 - `pip` available on your `PATH`
 
 ## Install
@@ -100,7 +100,7 @@ Create `config.local.json` next to `config.json`:
 ```
 
 - **`first_name`**: optional, used in the Year in Books title.
-- **`storygraph_email`** / **`storygraph_password`** — only needed for the sync feature. If you only care about the Year in Books report, leave these out.
+- **`storygraph_email`** / **`storygraph_password`** — only needed for the deprecated StoryGraph sync. Otherwise leave these out.
 
 ## Run
 
@@ -112,15 +112,15 @@ python app.py
 
 This opens `http://127.0.0.1:5000` with one button per feature. The server binds to `127.0.0.1` only — it isn't reachable from other machines on your network.
 
-You can also run either feature directly from the command line — see the per-feature sections above.
+You can also run the features directly from the command line — see the per-feature sections above.
 
 ## Troubleshooting
 
 - **Year in Books fails with a Playwright / browser error.** You probably skipped `python -m playwright install chromium` during install. Run it.
-- **Sync fails to log in.** Re-check `storygraph_email` / `storygraph_password` in `config.local.json`. Check `sync_log.txt` for the actual error. The sync script also drops screenshots (e.g. `login_error.png`, `book_error_*.png`) into the project directory when something goes wrong — those are usually the fastest path to diagnosis.
-- **Sync sees zero books to add.** Make sure the newest export in the project directory was downloaded after you finished the books, and that each one has a read date within the last 30 days on Goodreads.
+- **StoryGraph sync (deprecated) fails to log in.** Re-check `storygraph_email` / `storygraph_password` in `config.local.json`. Check `sync_log.txt` for the actual error. The sync script also drops screenshots (e.g. `login_error.png`, `book_error_*.png`) into the project directory when something goes wrong — those are usually the fastest path to diagnosis.
+- **StoryGraph sync (deprecated) sees zero books to add.** Make sure the newest export in the project directory was downloaded after you finished the books, and that each one has a read date within the last 30 days on Goodreads.
 - **Anything else.** Paste the error into an LLM coding assistant. Most install/runtime issues are environment-specific and fall well within what these assistants can debug.
 
 ## Safety note
 
-`config.local.json` stores your StoryGraph password in plain text. It's already gitignored, so it won't be committed — keep it private regardless (e.g. don't attach it when sharing your project folder). The included `.gitignore` also excludes generated output.
+`config.local.json` stores your passwords in plain text. It's already gitignored, so it won't be committed — keep it private regardless (e.g. don't attach it when sharing your project folder). The included `.gitignore` also excludes generated output.

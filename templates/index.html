@@ -21,10 +21,6 @@
         </div>
         <span class="action-sub" id="export-msg"></span>
       </div>
-      <button id="sync-btn" class="action">
-        <span class="action-title">Sync to StoryGraph</span>
-        <span class="action-sub">Add books read in the last 30 days to StoryGraph (opens Chrome).</span>
-      </button>
       <div class="action-card">
         <span class="action-title">Sync to BookHive</span>
         <span class="action-sub">Match BookHive status, ratings and read dates to the Goodreads export, and add books it is missing. Preview lists the changes without writing.</span>
@@ -59,11 +55,10 @@
   </main>
 
   <script>
-    const syncBtn = document.getElementById("sync-btn");
     const statsBtn = document.getElementById("stats-btn");
     const bhPreviewBtn = document.getElementById("bookhive-preview-btn");
     const bhApplyBtn = document.getElementById("bookhive-apply-btn");
-    const allButtons = [syncBtn, statsBtn, bhPreviewBtn, bhApplyBtn];
+    const allButtons = [statsBtn, bhPreviewBtn, bhApplyBtn];
     function setBusy(busy) { allButtons.forEach(b => b.disabled = busy); }
 
     // --- export ---
@@ -204,12 +199,11 @@
       setBusy(false);
     }
 
-    syncBtn.addEventListener("click", () => runSync("Sync to StoryGraph"));
     bhPreviewBtn.addEventListener("click", () =>
-      runSync("BookHive sync: preview", { target: "bookhive" }));
+      runSync("BookHive sync: preview", {}));
     bhApplyBtn.addEventListener("click", () => {
       if (!confirm("Write these changes to your BookHive records?")) return;
-      runSync("BookHive sync: apply", { target: "bookhive", apply: true });
+      runSync("BookHive sync: apply", { apply: true });
     });
 
     // --- stats ---

@@ -1,9 +1,8 @@
 """Local Flask web UI for goodreads-tools.
 
 Actions:
-  - Sync to StoryGraph: spawns book_sync.py as a subprocess, streams the log.
   - Sync to BookHive: spawns sync_bookhive.py on the newest export (dry run,
-    or --apply), streams the log the same way.
+    or --apply) as a subprocess, streams the log.
   - Generate Year in Books: runs the goodreads_stats pipeline and exposes the
     three generated files (PDF, web PNG, social card PNG) as downloads.
 
@@ -32,7 +31,6 @@ from config_loader import load_config
 ROOT = Path(__file__).resolve().parent
 CONFIG_PATH = ROOT / "config.json"
 OUTPUT_DIR = ROOT / "output"
-SYNC_SCRIPT = ROOT / "book_sync.py"
 BOOKHIVE_SCRIPT = ROOT / "sync_bookhive.py"
 
 app = Flask(__name__)
@@ -90,20 +88,14 @@ def index():
 @app.route("/sync", methods=["POST"])
 def start_sync():
     body = request.get_json(silent=True) or {}
-    target = body.get("target", "storygraph")
-    if target == "storygraph":
-        cmd = [sys.executable, str(SYNC_SCRIPT)]
-    elif target == "bookhive":
-        csv_path = goodreads_stats.find_latest_export(ROOT)
-        if csv_path is None:
-            return jsonify({"error": "no Goodreads library export found; put a "
-                            "goodreads_library_export*.csv in the project folder"}), 400
-        # -u: the script uses print, which is block-buffered into a log file.
-        cmd = [sys.executable, "-u", str(BOOKHIVE_SCRIPT), str(csv_path)]
-        if body.get("apply"):
-            cmd.append("--apply")
-    else:
-        return jsonify({"error": f"unknown sync target: {target}"}), 400
+    csv_path = goodreads_stats.find_latest_export(ROOT)
+    if csv_path is None:
+        return jsonify({"error": "no Goodreads library export found; choose one "
+                        "on the page first"}), 400
+    # -u: the script uses print, which is block-buffered into a log file.
+    cmd = [sys.executable, "-u", str(BOOKHIVE_SCRIPT), str(csv_path)]
+    if body.get("apply"):
+        cmd.append("--apply")
 
     with _runs_lock:
         active = _active_run()
@@ -113,9 +105,8 @@ def start_sync():
                 "active_run_id": active["id"],
             }), 409
 
-        script = SYNC_SCRIPT if target == "storygraph" else BOOKHIVE_SCRIPT
-        if not script.exists():
-            return jsonify({"error": f"sync script missing: {script}"}), 500
+        if not BOOKHIVE_SCRIPT.exists():
+            return jsonify({"error": f"sync script missing: {BOOKHIVE_SCRIPT}"}), 500
 
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
         run_id = uuid.uuid4().hex[:8]
