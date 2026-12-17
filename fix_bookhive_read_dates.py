@@ -138,6 +138,7 @@ def norm_title(title: str) -> str:
     t = _fold(title)
     t = re.sub(r"\s*\([^)]*\)\s*$", "", t)     # trailing "(Series, #3)" / "(Series Book 2)"
     t = t.split(":")[0]                            # drop subtitle
+    t = t.replace("&", " and ")                    # "Master & Commander" == "Master and Commander"
     t = re.sub(r"^(the|a|an)\s+", "", t.strip())
     return re.sub(r"[^a-z0-9]", "", t)
 
@@ -173,13 +174,22 @@ class Export:
             i = clean_isbn(ids.get(key) or "")
             if i and i in self.by_isbn:
                 return self.by_isbn[i], key
-        rec_authors = [norm_author(a) for a in (rec.get("authors") or "").split("\t") if a.strip()]
-        hits = [
-            r for r in self.by_title.get(norm_title(rec.get("title") or ""), [])
-            if not rec_authors or any(
-                norm_author(r["Author"]) in a or a in norm_author(r["Author"]) for a in rec_authors)
-        ]
+        hits = [r for r in self.by_title.get(norm_title(rec.get("title") or ""), [])
+                if authors_match(rec.get("authors"), r["Author"])]
         return hits, "title+author"
+
+
+def authors_match(authors: str | None, author: str) -> bool:
+    """True when a BookHive tab-separated author list includes `author`, or is empty."""
+    names = [norm_author(a) for a in (authors or "").split("\t") if a.strip()]
+    want = norm_author(author)
+    return not names or any(want in a or a in want for a in names)
+
+
+def same_book(title: str | None, authors: str | None, row: dict) -> bool:
+    """A BookHive title and author list name the same book as an export row."""
+    return (norm_title(title or "") == norm_title(row["Title"])
+            and authors_match(authors, row["Author"]))
 
 
 def export_date(row: dict) -> str | None:
