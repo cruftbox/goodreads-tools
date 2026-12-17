@@ -2,12 +2,13 @@
 
 I'm a reader who likes to track what I've read. These are a couple of tools I built for myself to scratch that itch, sharing them here in case they're useful to someone else.
 
-Two features:
+Three features:
 
 - **Year in Books report** — a stable script that pulls your Goodreads read shelf and renders a one-page editorial-style summary (HTML / PDF / web PNG / social PNG) covering the **last 12 months on a rolling basis** — no need to wait for Goodreads' traditional year-end recap.
-- **Goodreads → StoryGraph sync** (deprecated) — a complete hack to mirror recently read books from Goodreads into StoryGraph by driving a real browser session with Selenium. It is no longer maintained and has been removed from the web UI; the script is still in the repo.
+- **Sync to BookHive** — brings your [BookHive](https://bookhive.buzz) library on Bluesky in line with your Goodreads export: reading status, ratings and finished dates, plus books it doesn't have yet.
+- **Goodreads → StoryGraph sync** (deprecated) — no longer maintained; see [docs/storygraph-sync.md](docs/storygraph-sync.md).
 
-Only tested on Windows 11, but should work on macOS and Linux with Python and Chrome installed.
+Only tested on Windows 11, but should work on macOS and Linux with Python installed.
 
 > **Tip:** an LLM coding assistant (Claude Code, ChatGPT, Cursor, etc.) is genuinely helpful when installing or debugging this — especially the browser-based rendering, which can break in interesting ways on new machines. If something doesn't work, paste the error into your assistant of choice.
 
@@ -50,28 +51,52 @@ No credentials are needed. Set `first_name` in config to title the report "*Name
 
 ---
 
-## Feature: Goodreads → StoryGraph sync (deprecated)
+## Feature: Sync to BookHive
 
-> **Deprecated.** This feature is no longer maintained and is not in the web UI. `book_sync.py` remains in the repo and can still be run from the command line, but it may break without notice as StoryGraph changes its site.
+[BookHive](https://bookhive.buzz) is a book tracker built on Bluesky's AT Protocol (atproto). Your BookHive library isn't stored by BookHive: each book is a `buzz.bookhive.book` record in your own Bluesky account, and BookHive reads those records from there.
 
-> This one is a complete hack. StoryGraph doesn't expose a public API, so the only way to push books into it programmatically is to drive a real browser session and click through the UI. The script uses Selenium to do exactly that. It works on my machine; your mileage may vary.
+`sync_bookhive.py` brings those records in line with your Goodreads library export:
 
-It reads the same Goodreads library export as Year in Books (the newest `goodreads_library_export*.csv` in the project directory; Goodreads no longer offers RSS feeds) and mirrors books on your read shelf whose read date is within the last 30 days into your StoryGraph reading journal, with the correct completion date. Export from Goodreads before syncing so recent books are in the file. Books with no read date set are skipped. The 30-day window is `SYNC_WINDOW_DAYS` at the top of `book_sync.py`.
+- **Updates** each book's status (from its Goodreads shelf), stars (Goodreads rating × 2; BookHive uses 1-10) and finished date (from Date Read).
+- **Adds** books that are in the export but not in BookHive, when BookHive's catalog has them. It looks them up by Goodreads ID, then by title and author, since Goodreads gives every edition its own ID. It never adds a book your library already has.
+- **Lists** everything it skipped in `sync_bookhive_report.csv`, such as books BookHive's catalog doesn't have, so you can add them by hand.
+
+The Goodreads export has no start dates, so the sync doesn't set BookHive's started date.
 
 **Run from the command line:**
 
 ```bash
-python book_sync.py
+python sync_bookhive.py goodreads_library_export.csv            # dry run: shows what would change
+python sync_bookhive.py goodreads_library_export.csv --apply    # writes the changes
 ```
 
-Chrome will open and you can watch it work. A `sync_log.txt` file in the project directory captures everything for later inspection.
+An `--apply` run first saves every record it will change to `sync_bookhive_backup_<timestamp>.json`. In the web UI, *Preview* is the dry run and *Apply* writes.
+
+### How the sync gets access to your Bluesky account
+
+The sync signs in to your account with an **app password**, a separate password you create in Bluesky under *Settings → Privacy and Security → App Passwords*. Never use your main password here.
+
+Put your handle and the app password in `config.local.json` as `bsky_handle` and `bsky_app_password` (or set the `BSKY_HANDLE` and `BSKY_APP_PASSWORD` environment variables instead). On each run the sync:
+
+1. Turns your handle into your account ID (DID) and finds the server that holds your data (your PDS).
+2. Signs in to that server with the handle and app password, and gets back a short-lived access token.
+3. Uses the token to read your `buzz.bookhive.book` records and to create or update them.
+
+The token is thrown away when the run ends. BookHive never sees your password; it picks up the changed records from the network within seconds.
+
+An app password can't change your account settings or delete your account, but it can read and write any record in your account, not only BookHive's. You can revoke it at any time on the same settings page.
+
+---
+
+## Feature: Goodreads → StoryGraph sync (deprecated)
+
+> **Deprecated.** This feature is no longer maintained and is not in the web UI. `book_sync.py` remains in the repo but may break without notice as StoryGraph changes its site. Setup and usage are in [docs/storygraph-sync.md](docs/storygraph-sync.md).
 
 ---
 
 ## Prerequisites
 
 - Python 3.8 or higher
-- Google Chrome installed (only for the deprecated StoryGraph sync)
 - `pip` available on your `PATH`
 
 ## Install
@@ -94,13 +119,13 @@ Create `config.local.json` next to `config.json`:
 ```json
 {
     "first_name": "YOUR_FIRST_NAME",
-    "storygraph_email": "YOUR_STORYGRAPH_EMAIL",
-    "storygraph_password": "YOUR_STORYGRAPH_PASSWORD"
+    "bsky_handle": "you.bsky.social",
+    "bsky_app_password": "xxxx-xxxx-xxxx-xxxx"
 }
 ```
 
 - **`first_name`**: optional, used in the Year in Books title.
-- **`storygraph_email`** / **`storygraph_password`** — only needed for the deprecated StoryGraph sync. Otherwise leave these out.
+- **`bsky_handle`** / **`bsky_app_password`**: your Bluesky handle and an app password, only needed for the BookHive sync. See [How the sync gets access to your Bluesky account](#how-the-sync-gets-access-to-your-bluesky-account).
 
 ## Run
 
@@ -117,10 +142,9 @@ You can also run the features directly from the command line — see the per-fea
 ## Troubleshooting
 
 - **Year in Books fails with a Playwright / browser error.** You probably skipped `python -m playwright install chromium` during install. Run it.
-- **StoryGraph sync (deprecated) fails to log in.** Re-check `storygraph_email` / `storygraph_password` in `config.local.json`. Check `sync_log.txt` for the actual error. The sync script also drops screenshots (e.g. `login_error.png`, `book_error_*.png`) into the project directory when something goes wrong — those are usually the fastest path to diagnosis.
-- **StoryGraph sync (deprecated) sees zero books to add.** Make sure the newest export in the project directory was downloaded after you finished the books, and that each one has a read date within the last 30 days on Goodreads.
+- **BookHive sync can't sign in.** Check `bsky_handle` and `bsky_app_password` in `config.local.json`, and that the app password hasn't been revoked in Bluesky's settings.
 - **Anything else.** Paste the error into an LLM coding assistant. Most install/runtime issues are environment-specific and fall well within what these assistants can debug.
 
 ## Safety note
 
-`config.local.json` stores your passwords in plain text. It's already gitignored, so it won't be committed — keep it private regardless (e.g. don't attach it when sharing your project folder). The included `.gitignore` also excludes generated output.
+`config.local.json` stores your passwords in plain text, including your Bluesky app password. It's already gitignored, so it won't be committed — keep it private regardless (e.g. don't attach it when sharing your project folder). The included `.gitignore` also excludes generated output.
