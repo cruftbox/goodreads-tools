@@ -107,15 +107,20 @@ def catalog_lookup(row: dict) -> tuple[dict | None, str]:
         return book, "goodreadsId"
     except RuntimeError:
         pass
-    # The identifier index can lag the catalog, so search too.
-    res = _request("GET", f"{BOOKHIVE}/buzz.bookhive.searchBooks",
-                   params={"q": f"{row['Title'].split('(')[0]} {row['Author']}", "limit": 25})
-    books = res.get("books", [])
-    by_id = [b for b in books if str((b.get("identifiers") or {}).get("goodreadsId")) == gr]
-    if len(by_id) == 1:
-        return by_id[0], "goodreadsId"
-    by_title = [b for b in books if same_book(b.get("title"), b.get("authors"), row)]
-    return (by_title[0], "title+author") if by_title else (None, "")
+    # The identifier index can lag the catalog, so search too. Title plus
+    # author can miss a book that the title alone finds, so try both.
+    title = row["Title"].split("(")[0].strip()
+    for q in (f"{title} {row['Author']}", title):
+        res = _request("GET", f"{BOOKHIVE}/buzz.bookhive.searchBooks",
+                       params={"q": q, "limit": 25})
+        books = res.get("books", [])
+        by_id = [b for b in books if str((b.get("identifiers") or {}).get("goodreadsId")) == gr]
+        if len(by_id) == 1:
+            return by_id[0], "goodreadsId"
+        by_title = [b for b in books if same_book(b.get("title"), b.get("authors"), row)]
+        if by_title:
+            return by_title[0], "title+author"
+    return None, ""
 
 
 def new_record(row: dict, book: dict) -> dict:

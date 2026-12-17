@@ -181,9 +181,17 @@ class Export:
 
 def authors_match(authors: str | None, author: str) -> bool:
     """True when a BookHive tab-separated author list includes `author`, or is empty."""
-    names = [norm_author(a) for a in (authors or "").split("\t") if a.strip()]
+    names = [a for a in (authors or "").split("\t") if a.strip()]
     want = norm_author(author)
-    return not names or any(want in a or a in want for a in names)
+    return not names or any(
+        want in norm_author(a) or norm_author(a) in want
+        or surname(a) == surname(author)               # "David W. Maurer" == "David Maurer"
+        for a in names)
+
+
+def surname(author: str) -> str:
+    words = _fold(author).replace(".", " ").split()
+    return re.sub(r"[^a-z]", "", words[-1]) if words else ""
 
 
 def same_book(title: str | None, authors: str | None, row: dict) -> bool:
