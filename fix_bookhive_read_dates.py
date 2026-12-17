@@ -134,13 +134,24 @@ def _fold(s: str) -> str:
     return "".join(c for c in s if not unicodedata.combining(c)).lower()
 
 
-def norm_title(title: str) -> str:
+def title_keys(title: str) -> tuple[str, str]:
+    """Normalized (before colon, after colon) parts of a title; the second is
+    "" without a colon. Usually the first is the title proper ("Cooked: A Natural
+    History of Transformation"), but not always ("Luna: New Moon")."""
     t = _fold(title)
     t = re.sub(r"\s*\([^)]*\)\s*$", "", t)     # trailing "(Series, #3)" / "(Series Book 2)"
-    t = t.split(":")[0]                            # drop subtitle
     t = t.replace("&", " and ")                    # "Master & Commander" == "Master and Commander"
-    t = re.sub(r"^(the|a|an)\s+", "", t.strip())
-    return re.sub(r"[^a-z0-9]", "", t)
+    head, _, tail = t.partition(":")
+    def norm(part: str) -> str:
+        return re.sub(r"[^a-z0-9]", "", re.sub(r"^(the|a|an)\s+", "", part.strip()))
+    return norm(head), norm(tail)
+
+
+def titles_match(a: str, b: str) -> bool:
+    """Same title proper. One side's part before the colon must match either part
+    of the other, so two different books both subtitled "A Novel" don't match."""
+    (ah, at), (bh, bt) = title_keys(a), title_keys(b)
+    return bool(ah) and ah in (bh, bt) or bool(bh) and bh == at
 
 
 def norm_author(author: str) -> str:
@@ -162,7 +173,9 @@ class Export:
             for i in (r["_isbn10"], r["_isbn13"]):
                 if i:
                     self.by_isbn.setdefault(i, []).append(r)
-            self.by_title.setdefault(norm_title(r["Title"]), []).append(r)
+            for k in title_keys(r["Title"]):
+                if k:
+                    self.by_title.setdefault(k, []).append(r)
 
     def match(self, rec: dict) -> tuple[list[dict], str]:
         """Return (candidate rows, method)."""
@@ -174,8 +187,14 @@ class Export:
             i = clean_isbn(ids.get(key) or "")
             if i and i in self.by_isbn:
                 return self.by_isbn[i], key
-        hits = [r for r in self.by_title.get(norm_title(rec.get("title") or ""), [])
-                if authors_match(rec.get("authors"), r["Author"])]
+        title = rec.get("title") or ""
+        seen, hits = set(), []
+        for k in title_keys(title):
+            for r in self.by_title.get(k, []):
+                if (id(r) not in seen and titles_match(title, r["Title"])
+                        and authors_match(rec.get("authors"), r["Author"])):
+                    seen.add(id(r))
+                    hits.append(r)
         return hits, "title+author"
 
 
@@ -196,7 +215,7 @@ def surname(author: str) -> str:
 
 def same_book(title: str | None, authors: str | None, row: dict) -> bool:
     """A BookHive title and author list name the same book as an export row."""
-    return (norm_title(title or "") == norm_title(row["Title"])
+    return (titles_match(title or "", row["Title"])
             and authors_match(authors, row["Author"]))
 
 
