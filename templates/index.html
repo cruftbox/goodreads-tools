@@ -13,10 +13,10 @@
 
     <section class="actions">
       <div class="action-card">
-        <span class="action-title">Goodreads export</span>
+        <span class="action-title">Goodreads import</span>
         <span class="action-sub" id="export-current">Checking…</span>
         <div class="button-row">
-          <label class="action-btn" for="export-file">Choose export…</label>
+          <label class="action-btn" for="export-file">Choose export file</label>
           <input type="file" id="export-file" accept=".csv,text/csv" hidden>
         </div>
         <span class="action-sub" id="export-msg"></span>
@@ -55,7 +55,7 @@
       <div id="previews" class="previews hidden"></div>
     </section>
 
-    <p class="footnote">Runs locally on 127.0.0.1. Reads the newest <code>goodreads_library_export*.csv</code> in the project folder. Credentials go in <code>config.local.json</code>.</p>
+    <p class="footnote">Runs locally on 127.0.0.1. Credentials go in <code>config.local.json</code>.</p>
   </main>
 
   <script>
