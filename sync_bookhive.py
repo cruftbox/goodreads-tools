@@ -18,8 +18,9 @@ Field rules:
               Existing dates are left alone.
 
 Uses the PDS client and matching from fix_bookhive_read_dates.py. The handle
-comes from BSKY_HANDLE. The app password comes from BSKY_APP_PASSWORD if set,
-otherwise from bsky_app_password in config.local.json.
+comes from BSKY_HANDLE if set, otherwise from bsky_handle in config.local.json.
+The app password comes from BSKY_APP_PASSWORD if set, otherwise from
+bsky_app_password in config.local.json.
 
 Usage:
     python sync_bookhive.py "goodreads_library_export (2).csv"            # dry run
@@ -131,17 +132,18 @@ def new_record(row: dict, book: dict) -> dict:
     return rec
 
 
-def app_password_from_config() -> str | None:
-    """bsky_app_password from config.local.json, ignoring the placeholder."""
-    pw = load_config(Path(__file__).with_name("config.json")).get("bsky_app_password")
-    return None if not pw or pw.startswith("YOUR_") else pw
+def from_config(key: str) -> str | None:
+    """A value from config.json / config.local.json, ignoring placeholders."""
+    v = load_config(Path(__file__).with_name("config.json")).get(key)
+    return None if not v or v.startswith("YOUR_") else v
 
 
 def run(args) -> int:
-    handle = os.environ.get("BSKY_HANDLE")
-    password = os.environ.get("BSKY_APP_PASSWORD") or app_password_from_config()
+    handle = os.environ.get("BSKY_HANDLE") or from_config("bsky_handle")
+    password = os.environ.get("BSKY_APP_PASSWORD") or from_config("bsky_app_password")
     if not handle or not password:
-        print("Set BSKY_HANDLE, and BSKY_APP_PASSWORD or bsky_app_password in "
+        print("Set the Bluesky handle (BSKY_HANDLE or bsky_handle) and app password "
+              "(BSKY_APP_PASSWORD or bsky_app_password); the config keys go in "
               "config.local.json.", file=sys.stderr)
         return 2
 

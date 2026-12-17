@@ -14,8 +14,16 @@
     <section class="actions">
       <button id="sync-btn" class="action">
         <span class="action-title">Sync to StoryGraph</span>
-        <span class="action-sub">Push recent ratings to StoryGraph (opens Chrome).</span>
+        <span class="action-sub">Add books read in the last 30 days to StoryGraph (opens Chrome).</span>
       </button>
+      <div class="action-card">
+        <span class="action-title">Sync to BookHive</span>
+        <span class="action-sub">Match BookHive status, ratings and read dates to the newest Goodreads export, and add books it is missing. Preview lists the changes without writing.</span>
+        <div class="button-row">
+          <button id="bookhive-preview-btn" class="action-btn">Preview</button>
+          <button id="bookhive-apply-btn" class="action-btn">Apply</button>
+        </div>
+      </div>
       <div class="action-card">
         <span class="action-title">Generate Year in Books</span>
         <span class="action-sub">Renders an editorial HTML/PDF/PNG report. Defaults to the last 12 months — adjust the dates to change the range.</span>
@@ -38,12 +46,16 @@
       <div id="previews" class="previews hidden"></div>
     </section>
 
-    <p class="footnote">Runs locally on 127.0.0.1. Configure your Goodreads user ID in <code>config.json</code>.</p>
+    <p class="footnote">Runs locally on 127.0.0.1. Reads the newest <code>goodreads_library_export*.csv</code> in the project folder. Credentials go in <code>config.local.json</code>.</p>
   </main>
 
   <script>
     const syncBtn = document.getElementById("sync-btn");
     const statsBtn = document.getElementById("stats-btn");
+    const bhPreviewBtn = document.getElementById("bookhive-preview-btn");
+    const bhApplyBtn = document.getElementById("bookhive-apply-btn");
+    const allButtons = [syncBtn, statsBtn, bhPreviewBtn, bhApplyBtn];
+    function setBusy(busy) { allButtons.forEach(b => b.disabled = busy); }
     const statusSection = document.getElementById("status-section");
     const statusTitle = document.getElementById("status-title");
     const statusPill = document.getElementById("status-pill");
@@ -98,23 +110,21 @@
 
     // --- sync ---
 
-    syncBtn.addEventListener("click", async () => {
+    async function runSync(title, body) {
       reveal();
       resetStatusUI();
-      statusTitle.textContent = "Sync to StoryGraph";
+      statusTitle.textContent = title;
       setPill("Starting…", "running");
       show(logArea);
 
-      syncBtn.disabled = true;
-      statsBtn.disabled = true;
+      setBusy(true);
 
-      const res = await postJSON("/sync");
+      const res = await postJSON("/sync", body);
       if (!res.ok) {
         const msg = (res.data && res.data.error) || ("HTTP " + res.status);
         setPill("Failed", "failed");
         logArea.textContent = msg + "\n";
-        syncBtn.disabled = false;
-        statsBtn.disabled = false;
+        setBusy(false);
         return;
       }
 
@@ -146,8 +156,15 @@
         }
       }
 
-      syncBtn.disabled = false;
-      statsBtn.disabled = false;
+      setBusy(false);
+    }
+
+    syncBtn.addEventListener("click", () => runSync("Sync to StoryGraph"));
+    bhPreviewBtn.addEventListener("click", () =>
+      runSync("BookHive sync: preview", { target: "bookhive" }));
+    bhApplyBtn.addEventListener("click", () => {
+      if (!confirm("Write these changes to your BookHive records?")) return;
+      runSync("BookHive sync: apply", { target: "bookhive", apply: true });
     });
 
     // --- stats ---
@@ -171,13 +188,11 @@
       statusTitle.textContent = "Year in Books";
       setPill("Generating…", "running");
 
-      syncBtn.disabled = true;
-      statsBtn.disabled = true;
+      setBusy(true);
 
       const body = (startDate && endDate) ? { start_date: startDate, end_date: endDate } : undefined;
       const res = await postJSON("/generate-stats", body);
-      syncBtn.disabled = false;
-      statsBtn.disabled = false;
+      setBusy(false);
 
       if (!res.ok) {
         const msg = (res.data && res.data.error) || ("HTTP " + res.status);
