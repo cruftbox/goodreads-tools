@@ -19,14 +19,16 @@ Only tested on Windows 11, but should work on macOS and Linux with Python and Ch
   <img src="docs/year-in-books-preview.png" alt="Year in Books preview — the 9:16 social card showing masthead, stats, monthly chart, and full book list" width="360">
 </p>
 
-Pulls your Goodreads **read shelf** RSS feed, windows the books to the last 12 months from today, looks up genres via the Google Books API (with a Goodreads page-scrape fallback when Google Books comes up empty), then renders an editorial one-page report in several formats:
+Reads the **read shelf** from your Goodreads library export (Goodreads no longer offers shelf RSS feeds), windows the books to the last 12 months from today, looks up genres via the Google Books API (with a Goodreads page-scrape fallback when Google Books comes up empty), then renders an editorial one-page report in several formats:
 
 - `output/year_in_books.html` — the single source of truth, generated from a Jinja2 template
 - `output/year_in_books.pdf` — Letter portrait, vector
 - `output/year_in_books_web.png` — 1600px wide, full-page render for web embed
 - `output/year_in_books_social.png` — 1080×1920 card (9:16), a dense poster format with masthead + stats + chart + the full book list. Sized for Instagram Stories and feed-based social platforms (Bluesky, Mastodon)
 
-Books on your Goodreads shelf with no read date set are skipped (they have no place in a date-windowed view). A warning lists their titles after rendering so you can fix them on Goodreads if you want them included.
+**Getting the export:** on Goodreads, go to *My Books → Import and export → Export Library*, then download the CSV. Put it in the project directory; any file named `goodreads_library_export*.csv` works, and the newest one by modification time is used. These files are gitignored.
+
+Books on your Goodreads shelf with no read date set are skipped (they have no place in a date-windowed view). A warning lists their titles after rendering so you can set a date on Goodreads and re-export if you want them included.
 
 Rendering uses Playwright (headless Chromium) to print the HTML to PDF and screenshot it at two breakpoints, so PDF and web output stay perfectly consistent with what you see in a browser.
 
@@ -36,9 +38,9 @@ Rendering uses Playwright (headless Chromium) to print the HTML to PDF and scree
 python goodreads_stats.py
 ```
 
-Optional flags: `--user-id` (override config), `--output-dir DIR` (default `output`), `--config PATH` (default `config.json`).
+Optional flags: `--csv PATH` (use a specific export instead of the newest one in the project directory), `--start-date` / `--end-date YYYY-MM-DD` (custom range), `--output-dir DIR` (default `output`), `--config PATH` (default `config.json`).
 
-No StoryGraph credentials are needed — only `goodreads_user_id`.
+No credentials are needed. Set `first_name` in config to title the report "*Name*'s Year in Books"; without it the title is "Your Year in Books".
 
 **Using the web UI:** click *Generate Year in Books*.
 
@@ -91,13 +93,15 @@ Create `config.local.json` next to `config.json`:
 
 ```json
 {
+    "first_name": "YOUR_FIRST_NAME",
     "goodreads_user_id": "YOUR_GOODREADS_USER_ID",
     "storygraph_email": "YOUR_STORYGRAPH_EMAIL",
     "storygraph_password": "YOUR_STORYGRAPH_PASSWORD"
 }
 ```
 
-- **`goodreads_user_id`** — required for both features. Go to your Goodreads profile; the URL looks like `https://www.goodreads.com/user/show/12345678-username`. The leading number is your user ID.
+- **`first_name`**: optional, used in the Year in Books title.
+- **`goodreads_user_id`**: only needed for the sync feature. Go to your Goodreads profile; the URL looks like `https://www.goodreads.com/user/show/12345678-username`. The leading number is your user ID.
 - **`storygraph_email`** / **`storygraph_password`** — only needed for the sync feature. If you only care about the Year in Books report, leave these out.
 
 ## Run

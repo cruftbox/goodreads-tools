@@ -1,6 +1,6 @@
 """Year-in-books stats pipeline.
 
-Fetches the Goodreads read-shelf RSS, windows to the last 12 months,
+Reads the read shelf from a Goodreads library export CSV, windows to the last 12 months,
 looks up genres via Google Books (and falls back to Goodreads page
 scrape when needed), renders an editorial HTML report via Jinja2, then
 prints/screenshots the HTML to PDF, web PNG, and 9:16 social card PNG via
@@ -11,6 +11,7 @@ for design — there's no separate chart-rendering pipeline.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import logging
 import sys
@@ -23,11 +24,12 @@ import requests
 from bs4 import BeautifulSoup
 
 from config_loader import load_config
+from fix_bookhive_read_dates import clean_isbn
 
 
 # -------- constants --------
 
-GOODREADS_RSS_URL = "https://www.goodreads.com/review/list_rss/{user_id}?shelf=read"
+EXPORT_GLOB = "goodreads_library_export*.csv"
 GOOGLE_BOOKS_URL = "https://www.googleapis.com/books/v1/volumes"
 USER_AGENT = "Mozilla/5.0 (compatible; goodreads-tools/1.0)"
 
@@ -89,35 +91,37 @@ class Stats:
     first_name: Optional[str] = None  # for personalizing the title line
 
 
-# -------- fetch --------
+# -------- load --------
 
-def fetch_read_shelf(user_id: str, timeout: int = 30) -> tuple:
-    """Return (books, first_name). first_name is parsed from the RSS channel
-    title (e.g., 'Michael\\'s bookshelf: read' -> 'Michael') and is None if
-    the channel title doesn't match the expected pattern."""
-    url = GOODREADS_RSS_URL.format(user_id=user_id)
-    response = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=timeout)
-    response.raise_for_status()
-    soup = BeautifulSoup(response.text, "lxml-xml")
+def find_latest_export(directory: Path) -> Optional[Path]:
+    """Newest goodreads_library_export*.csv in directory, by modification
+    time, or None if there is none."""
+    candidates = sorted(Path(directory).glob(EXPORT_GLOB), key=lambda p: p.stat().st_mtime)
+    return candidates[-1] if candidates else None
 
-    first_name = None
-    channel = soup.find("channel")
-    if channel is not None:
-        # Direct child <title> only — items also have <title> elements.
-        for t in channel.find_all("title", recursive=False):
-            first_name = _parse_first_name(t.text or "")
-            break
 
-    items = soup.find_all("item")
+def load_read_shelf(csv_path: Path) -> list:
+    """Return Book objects for the 'read' shelf of a Goodreads library export.
+
+    Uses ONLY Date Read, the date the user marked the book finished. Date
+    Added is when the entry was last put on a shelf (re-shelving, imports),
+    which can attribute a book read decades ago to a recent month. Books
+    without a Date Read are skipped and logged so the user can set one on
+    Goodreads and re-export."""
+    with Path(csv_path).open(encoding="utf-8-sig", newline="") as f:
+        rows = [r for r in csv.DictReader(f) if (r.get("Exclusive Shelf") or "").strip() == "read"]
+
     books = []
     skipped_no_date: list = []
-    for item in items:
+    for row in rows:
+        title = (row.get("Title") or "").strip()
+        if not (row.get("Date Read") or "").strip():
+            skipped_no_date.append(title or "<unknown title>")
+            continue
         try:
-            books.append(_parse_item(item))
-        except _NoReadDate as e:
-            skipped_no_date.append(e.title)
+            books.append(_parse_row(row))
         except Exception as e:
-            logging.warning("Skipping unparseable RSS item: %s", e)
+            logging.warning("Skipping unparseable export row %r: %s", title, e)
     if skipped_no_date:
         logging.warning(
             "Skipped %d book(s) with no read date set on Goodreads; "
@@ -125,82 +129,31 @@ def fetch_read_shelf(user_id: str, timeout: int = 30) -> tuple:
             len(skipped_no_date),
             ", ".join(repr(t) for t in skipped_no_date),
         )
-    return books, first_name
+    return books
 
 
-def _parse_first_name(channel_title: str) -> Optional[str]:
-    """Goodreads channel titles look like 'Michael's bookshelf: read'.
-    Pull everything before \"'s bookshelf\" and take the first whitespace-
-    separated token as the first name. Returns None if the pattern doesn't
-    match."""
-    if not channel_title:
-        return None
-    idx = channel_title.find("'s bookshelf")
-    if idx < 0:
-        # Some locales use a unicode right-single-quote; try that too.
-        idx = channel_title.find("’s bookshelf")
-    if idx < 0:
-        return None
-    name_blob = channel_title[:idx].strip()
-    if not name_blob:
-        return None
-    return name_blob.split()[0]
+def _parse_row(row: dict) -> Book:
+    pages_text = (row.get("Number of Pages") or "").strip()
+    num_pages = int(pages_text) if pages_text.isdigit() and int(pages_text) > 0 else None
 
+    # Ratings appear as '5.0' in current exports and '5' in older ones; 0 means unrated.
+    rating_text = (row.get("My Rating") or "").strip()
+    try:
+        rating = int(float(rating_text)) if rating_text else 0
+    except ValueError:
+        rating = 0
 
-def _text(elem) -> str:
-    return elem.text.strip() if elem and elem.text else ""
-
-
-class _NoReadDate(Exception):
-    """Raised when an RSS item has no user_read_at value.
-
-    Surfaces the title so the caller can log which books were skipped — that's
-    the actionable information for the user (set a read date on Goodreads)."""
-
-    def __init__(self, title: str) -> None:
-        super().__init__(title)
-        self.title = title
-
-
-def _parse_item(item) -> Book:
-    title = _text(item.find("title"))
-    author = _text(item.find("author_name"))
-
-    isbn = _text(item.find("isbn")) or _text(item.find("isbn13")) or None
-
-    num_pages_text = _text(item.find("num_pages"))
-    num_pages = int(num_pages_text) if num_pages_text.isdigit() else None
-
-    rating_text = _text(item.find("user_rating"))
-    user_rating = int(rating_text) if rating_text.isdigit() and int(rating_text) > 0 else None
-
-    # Use ONLY user_read_at — the date the user marked the book as finished.
-    # Do NOT fall back to user_date_added: that's the date the entry was last
-    # touched on the shelf (re-shelving, migrations, edits), which can attribute
-    # a book read decades ago to a recent month and corrupt the windowed view.
-    # Books without a read date are skipped so the user can set one on Goodreads.
-    read_at_text = _text(item.find("user_read_at"))
-    if not read_at_text:
-        raise _NoReadDate(title or "<unknown title>")
-    user_read_at = datetime.strptime(read_at_text, "%a, %d %b %Y %H:%M:%S %z").astimezone()
-
-    # Pull the Goodreads book ID for the optional page-scrape genre fallback.
-    book_id = _text(item.find("book_id")) or None
-    if not book_id:
-        book_elem = item.find("book")
-        if book_elem is not None:
-            attr_id = book_elem.get("id")
-            if attr_id and attr_id.strip():
-                book_id = attr_id.strip()
+    # Date Read is date-only ('YYYY/MM/DD'); treat it as local midnight.
+    user_read_at = datetime.strptime(row["Date Read"].strip(), "%Y/%m/%d").astimezone()
 
     return Book(
-        title=title,
-        author=author,
-        isbn=isbn,
+        title=(row.get("Title") or "").strip(),
+        author=(row.get("Author") or "").strip(),
+        isbn=clean_isbn(row.get("ISBN")) or clean_isbn(row.get("ISBN13")) or None,
         num_pages=num_pages,
         user_read_at=user_read_at,
-        user_rating=user_rating,
-        goodreads_book_id=book_id,
+        user_rating=rating or None,
+        goodreads_book_id=(row.get("Book Id") or "").strip() or None,
     )
 
 
@@ -334,7 +287,7 @@ def lookup_genres(books: list, cache_path: Path, timeout: int = 10) -> dict:
     2. If that returned nothing or only generic top-levels, try Google
        Books with a title+author query.
     3. If still nothing useful and we have a Goodreads book ID from the
-       RSS, scrape the Goodreads book page for crowd-sourced genres.
+       export, scrape the Goodreads book page for crowd-sourced genres.
 
     A cached entry that's empty or only-generic is treated as stale so a
     re-run benefits from the new fallback chain even if older Google-only
@@ -788,11 +741,12 @@ def render_html_report(stats: Stats, genre_data, output_path: Path) -> Path:
 # -------- end-to-end --------
 
 def generate(
-    user_id: str,
+    csv_path: Path,
     output_dir: Path,
     today: Optional[datetime] = None,
     window_start: Optional[datetime] = None,
     window_end: Optional[datetime] = None,
+    first_name: Optional[str] = None,
 ) -> dict:
     """Generate the report. By default (no window_start/window_end) this is
     the rolling last-12-months view and always writes the fixed
@@ -808,7 +762,7 @@ def generate(
     output_dir.mkdir(parents=True, exist_ok=True)
     cache_path = output_dir / "genres_cache.json"
 
-    books, first_name = fetch_read_shelf(user_id)
+    books = load_read_shelf(csv_path)
 
     if window_start is not None and window_end is not None:
         stats = aggregate_range(books, window_start, window_end, first_name=first_name)
@@ -839,6 +793,7 @@ def generate(
         "books_missing_pages": stats.books_missing_pages,
         "window_start": stats.window_start.strftime("%Y-%m-%d"),
         "window_end": stats.window_end.strftime("%Y-%m-%d"),
+        "source": Path(csv_path).name,
         "outputs": {name: str(p) for name, p in paths.items()},
     }
 
@@ -916,7 +871,11 @@ def main(argv: Optional[list] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Generate a 'year in books' visualization from a Goodreads read shelf."
     )
-    parser.add_argument("--user-id", help="Goodreads user ID (else read from config.json).")
+    parser.add_argument(
+        "--csv", metavar="PATH",
+        help="Goodreads library export CSV. Default: newest "
+             f"{EXPORT_GLOB} next to this script.",
+    )
     parser.add_argument("--output-dir", default="output", help="Output directory (default: output).")
     parser.add_argument("--config", default="config.json", help="Path to config.json.")
     parser.add_argument(
@@ -948,20 +907,25 @@ def main(argv: Optional[list] = None) -> int:
             print("--start-date must not be after --end-date", file=sys.stderr)
             return 2
 
-    user_id = args.user_id
-    if not user_id:
-        config_path = Path(args.config)
-        config = load_config(config_path)
-        if not config:
-            print(f"config not found at {config_path} and no --user-id supplied", file=sys.stderr)
+    if args.csv:
+        csv_path = Path(args.csv)
+        if not csv_path.is_file():
+            print(f"export not found: {csv_path}", file=sys.stderr)
             return 2
-        user_id = config.get("goodreads_user_id")
-        if not user_id:
-            print("goodreads_user_id missing from config.json / config.local.json", file=sys.stderr)
+    else:
+        csv_path = find_latest_export(Path(__file__).resolve().parent)
+        if csv_path is None:
+            print(f"no {EXPORT_GLOB} found; pass --csv PATH", file=sys.stderr)
             return 2
 
+    config = load_config(Path(args.config)) or {}
+    first_name = (config.get("first_name") or "").strip() or None
+
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-    result = generate(user_id, Path(args.output_dir), window_start=window_start, window_end=window_end)
+    result = generate(
+        csv_path, Path(args.output_dir),
+        window_start=window_start, window_end=window_end, first_name=first_name,
+    )
     print(json.dumps(result, indent=2))
     return 0
 

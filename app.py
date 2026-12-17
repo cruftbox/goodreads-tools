@@ -153,12 +153,13 @@ def sync_log(run_id: str):
 
 @app.route("/generate-stats", methods=["POST"])
 def generate_stats():
-    config = _read_config()
-    user_id = config.get("goodreads_user_id")
-    if not user_id or user_id == "YOUR_GOODREADS_USER_ID":
+    csv_path = goodreads_stats.find_latest_export(ROOT)
+    if csv_path is None:
         return jsonify({
-            "error": "goodreads_user_id missing or unset in config.json",
+            "error": f"no Goodreads library export found; put a "
+                     f"{goodreads_stats.EXPORT_GLOB} file in {ROOT}",
         }), 400
+    first_name = (_read_config().get("first_name") or "").strip() or None
 
     body = request.get_json(silent=True) or {}
     start_date_str = (body.get("start_date") or "").strip()
@@ -181,7 +182,8 @@ def generate_stats():
 
     try:
         result = goodreads_stats.generate(
-            user_id, OUTPUT_DIR, window_start=window_start, window_end=window_end
+            csv_path, OUTPUT_DIR, window_start=window_start, window_end=window_end,
+            first_name=first_name,
         )
     except Exception as e:
         logging.exception("Stats generation failed")
@@ -198,6 +200,7 @@ def generate_stats():
         "books_missing_pages": result["books_missing_pages"],
         "window_start": result["window_start"],
         "window_end": result["window_end"],
+        "source": result["source"],
         "downloads": download_urls,
     })
 
