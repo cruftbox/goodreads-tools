@@ -54,7 +54,7 @@ No credentials are needed. Set `first_name` in config to title the report "*Name
 
 > This one is a complete hack. StoryGraph doesn't expose a public API, so the only way to push books into it programmatically is to drive a real browser session and click through the UI. The script uses Selenium to do exactly that. It works on my machine; your mileage may vary.
 
-It mirrors books you've **rated** on Goodreads (entries in your updates feed of the form *"gave N stars to…"*) into your StoryGraph reading journal, with the correct completion date. Books you finish without rating won't be picked up.
+It reads the same Goodreads library export as Year in Books (the newest `goodreads_library_export*.csv` in the project directory; Goodreads no longer offers RSS feeds) and mirrors books on your read shelf whose read date is within the last 30 days into your StoryGraph reading journal, with the correct completion date. Export from Goodreads before syncing so recent books are in the file. Books with no read date set are skipped. The 30-day window is `SYNC_WINDOW_DAYS` at the top of `book_sync.py`.
 
 **Run from the web UI:** click *Sync to StoryGraph*. Chrome will open and you can watch it work. The log streams to the page.
 
@@ -94,14 +94,12 @@ Create `config.local.json` next to `config.json`:
 ```json
 {
     "first_name": "YOUR_FIRST_NAME",
-    "goodreads_user_id": "YOUR_GOODREADS_USER_ID",
     "storygraph_email": "YOUR_STORYGRAPH_EMAIL",
     "storygraph_password": "YOUR_STORYGRAPH_PASSWORD"
 }
 ```
 
 - **`first_name`**: optional, used in the Year in Books title.
-- **`goodreads_user_id`**: only needed for the sync feature. Go to your Goodreads profile; the URL looks like `https://www.goodreads.com/user/show/12345678-username`. The leading number is your user ID.
 - **`storygraph_email`** / **`storygraph_password`** — only needed for the sync feature. If you only care about the Year in Books report, leave these out.
 
 ## Run
@@ -120,7 +118,7 @@ You can also run either feature directly from the command line — see the per-f
 
 - **Year in Books fails with a Playwright / browser error.** You probably skipped `python -m playwright install chromium` during install. Run it.
 - **Sync fails to log in.** Re-check `storygraph_email` / `storygraph_password` in `config.local.json`. Check `sync_log.txt` for the actual error. The sync script also drops screenshots (e.g. `login_error.png`, `book_error_*.png`) into the project directory when something goes wrong — those are usually the fastest path to diagnosis.
-- **Sync sees zero books to add.** Confirm `goodreads_user_id` is correct, and that the books you expect are actually *rated* on Goodreads (not just finished).
+- **Sync sees zero books to add.** Make sure the newest export in the project directory was downloaded after you finished the books, and that each one has a read date within the last 30 days on Goodreads.
 - **Anything else.** Paste the error into an LLM coding assistant. Most install/runtime issues are environment-specific and fall well within what these assistants can debug.
 
 ## Safety note

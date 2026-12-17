@@ -1,7 +1,8 @@
 import requests
 import time
 from bs4 import BeautifulSoup
-from datetime import datetime
+from datetime import datetime, timedelta
+from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
@@ -12,6 +13,10 @@ import logging
 from urllib.parse import quote
 
 from config_loader import load_config
+from goodreads_stats import find_latest_export, load_read_shelf
+
+# Sync books whose Goodreads Date Read falls within this many days of today.
+SYNC_WINDOW_DAYS = 30
 
 # Set up logging
 logging.basicConfig(
@@ -31,64 +36,27 @@ class BookSyncAutomation:
         self.driver = None
         
     def get_recently_read_goodreads(self):
-        """Fetch recently read books from Goodreads RSS feed"""
+        """Books on the read shelf of the newest Goodreads library export whose
+        Date Read is within the last SYNC_WINDOW_DAYS days. Goodreads no longer
+        serves RSS feeds."""
         try:
-            logging.info("Fetching Goodreads RSS feed...")
-            headers = {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36'
-            }
-            rss_url = f"https://www.goodreads.com/user/updates_rss/{self.goodreads_user_id}"
-            logging.info(f"Accessing: {rss_url}")
-            
-            response = requests.get(rss_url, headers=headers, timeout=30)
-            if response.status_code != 200:
-                logging.error(f"Error accessing RSS feed. Status code: {response.status_code}")
-                logging.error("Response content: %s", response.text[:500])
-                raise Exception("Failed to access RSS feed")
+            export = find_latest_export(Path(__file__).resolve().parent)
+            if export is None:
+                raise Exception("No Goodreads library export found; put a "
+                                "goodreads_library_export*.csv in the project folder")
+            logging.info(f"Reading Goodreads library export: {export.name}")
 
-            # Parse content
-            soup = BeautifulSoup(response.text, 'lxml-xml')
-            items = soup.find_all('item')
-            logging.info(f"Found {len(items)} total items")
-            
+            cutoff = datetime.now().astimezone() - timedelta(days=SYNC_WINDOW_DAYS)
             recent_books = []
-            for item in items:
-                try:
-                    desc_elem = item.find('description')
-                    
-                    if desc_elem:
-                        desc_soup = BeautifulSoup(desc_elem.text, 'html.parser')
-                        desc_text = desc_soup.get_text()
-                    else:
-                        desc_text = ""
-                    
-                    logging.debug(f"Processing description: {desc_text}")
-                    
-                    if "gave" in desc_text and "stars to" in desc_text:
-                        parts = desc_text.split("stars to")
-                        if len(parts) > 1:
-                            title_part = parts[1].strip()
-                            # Improved title extraction
-                            book_title = title_part.split(" by ")[0].strip()
-                            # Remove series information in parentheses if present
-                            if " (" in book_title:
-                                book_title = book_title.split(" (")[0].strip()
-                            
-                            pub_date = item.find('pubDate')
-                            if pub_date:
-                                date_text = pub_date.text
-                                date_read = datetime.strptime(date_text, '%a, %d %b %Y %H:%M:%S %z').astimezone()
-                                
-                                book = {
-                                    'title': book_title,
-                                    'date_read': date_read
-                                }
-                                recent_books.append(book)
-                                logging.info(f"Found rated book: {book_title} (Read on: {date_read.strftime('%Y-%m-%d')})")
-                
-                except Exception as e:
-                    logging.error(f"Error processing item: {str(e)}")
+            for b in load_read_shelf(export):
+                if b.user_read_at < cutoff:
                     continue
+                book_title = b.title
+                # Remove series information in parentheses if present
+                if " (" in book_title:
+                    book_title = book_title.split(" (")[0].strip()
+                recent_books.append({'title': book_title, 'date_read': b.user_read_at})
+                logging.info(f"Found read book: {book_title} (Read on: {b.user_read_at.strftime('%Y-%m-%d')})")
 
             if not recent_books:
                 logging.info("No recently read books found")
@@ -100,7 +68,7 @@ class BookSyncAutomation:
             return recent_books
 
         except Exception as e:
-            logging.error(f"Error fetching RSS feed: {str(e)}")
+            logging.error(f"Error reading Goodreads export: {str(e)}")
             raise
 
     def initialize_browser(self):
@@ -486,14 +454,14 @@ if __name__ == "__main__":
 
         config = load_config(config_path)
 
-        required_keys = ['goodreads_user_id', 'storygraph_email', 'storygraph_password']
+        required_keys = ['storygraph_email', 'storygraph_password']
         missing_keys = [key for key in required_keys if key not in config]
         if missing_keys:
             raise KeyError(f"Missing required config keys: {', '.join(missing_keys)}")
         
         # Create sync bot instance
         sync_bot = BookSyncAutomation(
-            goodreads_user_id=config['goodreads_user_id'],
+            goodreads_user_id=config.get('goodreads_user_id'),
             storygraph_email=config['storygraph_email'],
             storygraph_password=config['storygraph_password']
         )
