@@ -12,13 +12,22 @@
     <p class="subtitle">Local utilities for syncing and visualizing your reading.</p>
 
     <section class="actions">
+      <div class="action-card">
+        <span class="action-title">Goodreads export</span>
+        <span class="action-sub" id="export-current">Checking…</span>
+        <div class="button-row">
+          <label class="action-btn" for="export-file">Choose export…</label>
+          <input type="file" id="export-file" accept=".csv,text/csv" hidden>
+        </div>
+        <span class="action-sub" id="export-msg"></span>
+      </div>
       <button id="sync-btn" class="action">
         <span class="action-title">Sync to StoryGraph</span>
         <span class="action-sub">Add books read in the last 30 days to StoryGraph (opens Chrome).</span>
       </button>
       <div class="action-card">
         <span class="action-title">Sync to BookHive</span>
-        <span class="action-sub">Match BookHive status, ratings and read dates to the newest Goodreads export, and add books it is missing. Preview lists the changes without writing.</span>
+        <span class="action-sub">Match BookHive status, ratings and read dates to the Goodreads export, and add books it is missing. Preview lists the changes without writing.</span>
         <div class="button-row">
           <button id="bookhive-preview-btn" class="action-btn">Preview</button>
           <button id="bookhive-apply-btn" class="action-btn">Apply</button>
@@ -56,6 +65,42 @@
     const bhApplyBtn = document.getElementById("bookhive-apply-btn");
     const allButtons = [syncBtn, statsBtn, bhPreviewBtn, bhApplyBtn];
     function setBusy(busy) { allButtons.forEach(b => b.disabled = busy); }
+
+    // --- export ---
+
+    const exportCurrent = document.getElementById("export-current");
+    const exportFile = document.getElementById("export-file");
+    const exportMsg = document.getElementById("export-msg");
+
+    function showExport(info) {
+      exportCurrent.textContent = info.name
+        ? `Using ${info.name} (saved ${info.modified}).`
+        : "No export yet. Choose one downloaded from Goodreads (My Books → Import and export).";
+    }
+
+    fetch("/export").then(r => r.json()).then(showExport)
+      .catch(() => { exportCurrent.textContent = "Could not check the current export."; });
+
+    exportFile.addEventListener("change", async () => {
+      const file = exportFile.files[0];
+      if (!file) return;
+      exportMsg.textContent = `Uploading ${file.name}…`;
+      const form = new FormData();
+      form.append("file", file);
+      try {
+        const r = await fetch("/upload-export", { method: "POST", body: form });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          exportMsg.textContent = data.error || ("HTTP " + r.status);
+        } else {
+          showExport(data);
+          exportMsg.textContent = `Loaded ${file.name}.`;
+        }
+      } catch (e) {
+        exportMsg.textContent = "Upload failed: " + e;
+      }
+      exportFile.value = "";
+    });
     const statusSection = document.getElementById("status-section");
     const statusTitle = document.getElementById("status-title");
     const statusPill = document.getElementById("status-pill");

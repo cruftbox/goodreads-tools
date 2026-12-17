@@ -12,6 +12,8 @@ Binds to 127.0.0.1 only. No auth.
 
 from __future__ import annotations
 
+import csv
+import io
 import logging
 import subprocess
 import sys
@@ -223,6 +225,43 @@ def generate_stats():
         "source": result["source"],
         "downloads": download_urls,
     })
+
+
+EXPORT_COLUMNS = {"Book Id", "Title", "Exclusive Shelf", "Date Read"}
+
+
+def _export_info() -> dict:
+    p = goodreads_stats.find_latest_export(ROOT)
+    if p is None:
+        return {"name": None}
+    return {"name": p.name,
+            "modified": datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d %H:%M")}
+
+
+@app.route("/export")
+def export_info():
+    return jsonify(_export_info())
+
+
+@app.route("/upload-export", methods=["POST"])
+def upload_export():
+    """Save an uploaded Goodreads export in the project folder. It becomes the
+    newest goodreads_library_export*.csv, which every action reads."""
+    f = request.files.get("file")
+    if f is None or not f.filename:
+        return jsonify({"error": "no file uploaded"}), 400
+    data = f.read()
+    try:
+        header = next(csv.reader(io.StringIO(data.decode("utf-8-sig"))))
+    except (UnicodeDecodeError, StopIteration, csv.Error):
+        return jsonify({"error": "not a readable CSV file"}), 400
+    missing = EXPORT_COLUMNS - set(header)
+    if missing:
+        return jsonify({"error": "not a Goodreads library export; missing columns: "
+                        + ", ".join(sorted(missing))}), 400
+    dest = ROOT / f"goodreads_library_export_{datetime.now():%Y%m%d-%H%M%S}.csv"
+    dest.write_bytes(data)
+    return jsonify(_export_info())
 
 
 @app.route("/output/<path:filename>")
