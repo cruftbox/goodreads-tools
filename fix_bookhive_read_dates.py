@@ -59,6 +59,7 @@ def _request(method: str, url: str, *, params=None, body=None, token=None) -> di
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method)
     req.add_header("Accept", "application/json")
+    req.add_header("User-Agent", "goodreads-tools")  # bookhive.buzz blocks Python-urllib's default
     if data is not None:
         req.add_header("Content-Type", "application/json")
     if token:

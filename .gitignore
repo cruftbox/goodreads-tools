@@ -30,3 +30,5 @@ config.local.json
 goodreads_library_export*.csv
 fix_read_dates_report.csv
 fix_read_dates_backup_*.json
+sync_bookhive_report.csv
+sync_bookhive_backup_*.json
