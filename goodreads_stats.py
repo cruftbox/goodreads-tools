@@ -809,6 +809,20 @@ def generate(
     }
 
 
+# Make the social card's book list fit the 960px card: switch to three
+# columns, then drop author lines, then shrink the list as a last resort.
+FIT_CARD_JS = """() => {
+  const list = document.querySelector('.book-list');
+  if (!list) return;
+  const fits = () => list.getBoundingClientRect().bottom <= 952;
+  for (const step of ['card-3col', 'card-compact']) {
+    if (fits()) return;
+    document.body.classList.add(step);
+  }
+  for (let z = 0.95; !fits() && z >= 0.5; z -= 0.05) list.style.zoom = z;
+}"""
+
+
 def render_html_outputs(html_path: Path, output_dir: Path, basename: str = "year_in_books") -> dict:
     """Render the HTML report to PDF, web PNG, and 9:16 social card PNG
     via headless Chromium (Playwright). Single browser launch shared
@@ -865,6 +879,7 @@ def render_html_outputs(html_path: Path, output_dir: Path, basename: str = "year
             page = ctx.new_page()
             page.goto(html_url, wait_until="networkidle")
             page.evaluate("document.body.classList.add('card-mode')")
+            page.evaluate(FIT_CARD_JS)
             social_path = output_dir / f"{basename}_social.png"
             page.screenshot(
                 path=str(social_path),

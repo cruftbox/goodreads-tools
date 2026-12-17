@@ -489,6 +489,9 @@
       column-count: 2;
       column-gap: 14px;
     }
+    /* Fit steps, added by the renderer only while the list overflows */
+    .card-mode.card-3col .book-list { column-count: 3; column-gap: 10px; }
+    .card-mode.card-compact .book .author { display: none; }
     .card-mode .month-header { display: none; }
     .card-mode .book {
       grid-template-columns: 20px 1fr;
