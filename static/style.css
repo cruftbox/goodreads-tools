@@ -136,7 +136,8 @@ h2 {
   color: var(--muted);
 }
 
-.date-range input[type="date"] {
+.date-range input[type="date"],
+.date-range select {
   font: inherit;
   font-size: 13px;
   padding: 6px 8px;

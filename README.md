@@ -38,11 +38,11 @@ Rendering uses Playwright (headless Chromium) to print the HTML to PDF and scree
 python goodreads_stats.py
 ```
 
-Optional flags: `--csv PATH` (use a specific export instead of the newest one in the project directory), `--start-date` / `--end-date YYYY-MM-DD` (custom range), `--output-dir DIR` (default `output`), `--config PATH` (default `config.json`).
+Optional flags: `--csv PATH` (use a specific export instead of the newest one in the project directory), `--start-date` / `--end-date YYYY-MM-DD` (custom range), `--theme classic|holiday|midyear` (report style; default `classic`), `--output-dir DIR` (default `output`), `--config PATH` (default `config.json`).
 
 No credentials are needed. Set `first_name` in config to title the report "*Name*'s Year in Books"; without it the title is "Your Year in Books".
 
-**Using the web UI:** click *Generate Year in Books*.
+**Using the web UI:** pick a date range and a style (Classic, Holiday / year-end, or Mid-year library), then click *Generate*. Non-classic styles add their name to the output filenames.
 
 <p align="center">
   <img src="docs/web-ui-preview.png" alt="The local web UI after generating a Year in Books report — shows the Generate Year in Books button and the resulting HTML / PDF / Web PNG / Social Card PNG download links" width="500">

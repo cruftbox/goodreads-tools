@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="theme-{{ theme }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,6 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,700;9..144,900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+{% if theme == "holiday" %}<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800;900&display=swap" rel="stylesheet">{% endif %}
+{% if theme == "midyear" %}<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Work+Sans:wght@400;500;600;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">{% endif %}
 <style>
   :root {
     --page-bg: #ece4d3;        /* warmer, deeper cream */
@@ -20,18 +22,20 @@
     --accent-ink: #2b1d18;
     --bar: #2b1d18;
     --bar-accent: #a23416;
+    --display: 'Fraunces', Georgia, "Times New Roman", serif;
+    --sans: 'Inter', "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif;
   }
   * { box-sizing: border-box; }
   html, body {
     margin: 0;
     background: var(--page-bg);
     color: var(--ink);
-    font-family: 'Inter', "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif;
+    font-family: var(--sans);
     font-feature-settings: "kern" 1, "liga" 1, "ss01" 1;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
-  .serif { font-family: 'Fraunces', Georgia, "Times New Roman", serif; }
+  .serif { font-family: var(--display); }
   .container {
     max-width: 980px;
     margin: 0 auto;
@@ -45,7 +49,7 @@
     border-bottom: 1.5px solid var(--ink);
   }
   .masthead h1 {
-    font-family: 'Fraunces', Georgia, serif;
+    font-family: var(--display);
     font-weight: 800;
     font-size: clamp(44px, 6.4vw, 68px);
     line-height: 1.05;
@@ -118,7 +122,7 @@
     margin-bottom: 14px;
   }
   .stat .primary {
-    font-family: 'Fraunces', Georgia, serif;
+    font-family: var(--display);
     font-weight: 500;
     font-size: 34px;
     line-height: 1.05;
@@ -265,7 +269,7 @@
     min-width: 12px;
   }
   .genres .count {
-    font-family: 'Fraunces', Georgia, serif;
+    font-family: var(--display);
     font-size: 18px;
     font-weight: 500;
     color: var(--ink);
@@ -313,7 +317,7 @@
   }
   .month-header .mh-rule { height: 1px; background: var(--rule); }
   .month-header .mh-count {
-    font-family: 'Fraunces', Georgia, serif;
+    font-family: var(--display);
     font-size: 15px;
     color: var(--ink-soft);
     font-style: italic;
@@ -334,7 +338,7 @@
   }
   .book:last-child { border-bottom: none; }
   .book .num {
-    font-family: 'Fraunces', Georgia, serif;
+    font-family: var(--display);
     font-size: 16px;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
@@ -342,7 +346,7 @@
     font-style: italic;
   }
   .book .title {
-    font-family: 'Fraunces', Georgia, serif;
+    font-family: var(--display);
     font-size: 19px;
     font-weight: 500;
     color: var(--ink);
@@ -520,6 +524,199 @@
       min-width: 0;
     }
   }
+
+  /* PDF page margins are outside <html>; @page paints them to match. */
+  {% if theme == "holiday" %}@page { background: #0f3a2d; }{% elif theme == "midyear" %}@page { background: #fffdf7; }{% endif %}
+
+  /* ═══════════ Theme: holiday (year-end) ═══════════
+     Deep evergreen, cream type, gold rules and figures, cranberry peak.
+     Variables sit on <html> so the page background picks them up. */
+  html.theme-holiday {
+    --page-bg: #0f3a2d;
+    --page-bg-2: #0b2e23;
+    --ink: #f6efdc;
+    --ink-soft: #e2d7ba;
+    --muted: #9db4a3;
+    --rule: #3e6c58;
+    --rule-soft: #2b5645;
+    --accent: #e2bd63;
+    --accent-ink: #f6efdc;
+    --bar: #ece2c6;
+    --bar-accent: #d9434f;
+    --display: 'Playfair Display', Georgia, "Times New Roman", serif;
+  }
+  html.theme-holiday body {
+    background-image:
+      radial-gradient(rgba(255,255,255,0.07) 1px, transparent 1.6px),
+      radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1.6px);
+    background-size: 26px 26px, 41px 41px;
+    background-position: 0 0, 13px 19px;
+  }
+  .theme-holiday .masthead { border-bottom: 4px double var(--accent); }
+  .theme-holiday .masthead h1 { font-weight: 800; letter-spacing: -0.005em; margin-bottom: 10px; }
+  .theme-holiday .masthead .date { color: var(--accent); }
+  .theme-holiday .masthead .date span { color: var(--muted); }
+  .ornament { display: none; }
+  .theme-holiday .ornament {
+    display: block;
+    margin: 0 auto 12px;
+    color: var(--accent);
+    width: 300px;
+    height: 26px;
+  }
+  .theme-holiday .section-heading { color: var(--accent); border-bottom-color: var(--accent); }
+  .theme-holiday .stat .primary.numeric { color: var(--accent); font-weight: 800; }
+  .theme-holiday .stat .primary { font-weight: 600; }
+  .theme-holiday .chart { border-bottom-color: var(--accent); }
+  .theme-holiday .month-header { border-bottom-color: var(--accent); }
+  .theme-holiday .month-header .mh-count strong { color: var(--accent); }
+  .theme-holiday .book .num { color: var(--accent); opacity: 0.8; }
+  .theme-holiday .footer { border-top: 4px double var(--accent); }
+
+  /* ═══════════ Theme: midyear (bright, library) ═══════════
+     White page, summer colours, a shelf of spines under the title, stats as
+     library checkout cards, and the monthly chart as stacked books. */
+  html.theme-midyear {
+    --page-bg: #fffdf7;
+    --page-bg-2: #fff4da;
+    --ink: #1c2a4a;
+    --ink-soft: #34425f;
+    --muted: #7c859a;
+    --rule: #d8dbe5;
+    --rule-soft: #e9ebf1;
+    --accent: #ec5640;
+    --accent-ink: #1c2a4a;
+    --bar: #1c2a4a;
+    --bar-accent: #ec5640;
+    --teal: #12a19e;
+    --sun: #ffbe2e;
+    --sky: #3b8ced;
+    --leaf: #52b267;
+    --plum: #8b5bc6;
+    --wood: #c08550;
+    --card: #fff7de;
+    --display: 'DM Serif Display', Georgia, "Times New Roman", serif;
+    --sans: 'Work Sans', "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --mono: 'Courier Prime', "Courier New", monospace;
+  }
+  /* DM Serif Display has a single weight; keep the browser from faking bold. */
+  .theme-midyear .masthead h1,
+  .theme-midyear .stat .primary,
+  .theme-midyear .stat .primary.numeric,
+  .theme-midyear .genres .count,
+  .theme-midyear .book .title { font-weight: 400; }
+  .theme-midyear .masthead { border-bottom: none; padding-bottom: 0; position: relative; }
+  .theme-midyear .masthead h1 { letter-spacing: -0.01em; }
+  .theme-midyear .masthead .date { color: var(--teal); }
+
+  .shelf { display: none; }
+  .theme-midyear .shelf {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 64px;
+    margin-top: 20px;
+    overflow: hidden;
+    border-bottom: 7px solid var(--wood);
+    padding: 0 6px;
+  }
+  .theme-midyear .shelf .sp {
+    flex: none;
+    border-radius: 2px 2px 0 0;
+    background-image: linear-gradient(to bottom,
+      transparent 16%, rgba(255,255,255,0.55) 16%, rgba(255,255,255,0.55) 21%,
+      transparent 21%, transparent 77%, rgba(255,255,255,0.55) 77%,
+      rgba(255,255,255,0.55) 82%, transparent 82%);
+  }
+  .theme-midyear .shelf .sp.lean { transform: rotate(8deg); transform-origin: bottom right; margin-left: 6px; }
+
+  .theme-midyear .section-heading { border-bottom: 2px solid var(--teal); }
+
+  html.theme-midyear .stats { gap: 14px; }
+  html.theme-midyear .stats .stat {
+    position: relative;
+    padding: 12px 16px 14px;
+    background-color: var(--card);
+    background-image: repeating-linear-gradient(to bottom,
+      transparent 0, transparent 25px, rgba(59,140,237,0.18) 25px, rgba(59,140,237,0.18) 26px);
+    background-position: 0 34px;
+    border: 1px solid #ecdcae;
+    border-top: 6px solid var(--teal);
+    border-radius: 3px;
+    box-shadow: 0 8px 16px -10px rgba(28,42,74,0.45);
+  }
+  html.theme-midyear .stats .stat:nth-child(2) { border-top-color: var(--sun); }
+  html.theme-midyear .stats .stat:nth-child(3) { border-top-color: var(--accent); }
+  html.theme-midyear .stats .stat:nth-child(4) { border-top-color: var(--sky); }
+  .theme-midyear .stat .label { font-family: var(--mono); color: var(--accent); letter-spacing: 0.04em; font-size: 11px; white-space: nowrap; }
+  .theme-midyear .stat .detail { border-top: none; color: var(--ink-soft); }
+  .stamp { display: none; }
+  .theme-midyear .stamp {
+    display: block;
+    position: absolute;
+    right: 0;
+    top: 6px;
+    transform: rotate(-9deg);
+    padding: 4px 8px;
+    border: 2px solid var(--accent);
+    border-radius: 4px;
+    color: var(--accent);
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 11px;
+    line-height: 1.2;
+    letter-spacing: 0.1em;
+    text-align: center;
+    text-transform: uppercase;
+    opacity: 0.85;
+  }
+
+  .theme-midyear .chart { border-bottom: 6px solid var(--wood); gap: 8px; }
+  .theme-midyear .chart .stack { gap: 2px; }
+  .theme-midyear .chart .spine,
+  .theme-midyear .chart .month.peak .spine {
+    border-radius: 2px;
+    background-image: linear-gradient(to right,
+      transparent 10%, rgba(255,255,255,0.6) 10%, rgba(255,255,255,0.6) 13%,
+      transparent 13%, transparent 87%, rgba(255,255,255,0.6) 87%,
+      rgba(255,255,255,0.6) 90%, transparent 90%);
+  }
+  .theme-midyear .chart .spine:nth-child(5n+1) { background-color: var(--teal);   margin: 0 6%; }
+  .theme-midyear .chart .spine:nth-child(5n+2) { background-color: var(--sun);    margin: 0 2%; }
+  .theme-midyear .chart .spine:nth-child(5n+3) { background-color: var(--accent); margin: 0 9%; }
+  .theme-midyear .chart .spine:nth-child(5n+4) { background-color: var(--sky);    margin: 0 4%; }
+  .theme-midyear .chart .spine:nth-child(5n+5) { background-color: var(--leaf);   margin: 0 1%; }
+  .theme-midyear .month-labels .ml.peak { color: var(--accent); }
+
+  .theme-midyear .genres .row.top .bar-row::before { background: var(--teal); }
+  .theme-midyear .genres .row.top .count { color: var(--teal); }
+  .theme-midyear .month-header { border-bottom: 2px solid var(--sun); }
+  .theme-midyear .month-header .mh-name { color: var(--teal); }
+  .theme-midyear .book .num { font-family: var(--mono); font-style: normal; color: var(--accent); font-size: 14px; }
+  .theme-midyear .footer { font-family: var(--mono); border-top: 6px solid var(--wood); }
+
+  @media (max-width: 720px) {
+    .theme-midyear .book .num { font-size: 18px; }
+    .theme-midyear .stat .label { font-size: 14px; }
+    .theme-midyear .card-mode .stat .label { font-size: 10px; }
+    .theme-holiday .ornament { width: 260px; height: 22px; margin-bottom: 8px; }
+    /* Card mode: keep the decorations, smaller. */
+    .card-mode.theme-holiday .ornament,
+    .theme-holiday .card-mode .ornament { width: 200px; height: 16px; margin: 2px auto 4px; }
+    .theme-midyear .card-mode .shelf { height: 26px; margin-top: 8px; border-bottom-width: 4px; gap: 1px; }
+    html.theme-midyear .card-mode .stats { gap: 6px; }
+    html.theme-midyear .card-mode .stats .stat {
+      padding: 5px 7px 6px;
+      border-top-width: 4px;
+      background-position: 0 18px;
+      background-image: repeating-linear-gradient(to bottom,
+        transparent 0, transparent 13px, rgba(59,140,237,0.18) 13px, rgba(59,140,237,0.18) 14px);
+    }
+    .theme-midyear .card-mode .stamp { display: none; }
+    .theme-midyear .card-mode .chart .spine { height: 6px; }
+    .theme-midyear .card-mode .chart { border-bottom-width: 4px; }
+    .theme-midyear .card-mode .book .num { font-size: 10px; }
+  }
 </style>
 </head>
 <body>
@@ -527,8 +724,30 @@
 
   <!-- ─────────── Masthead ─────────── -->
   <header class="masthead">
+    {% if theme == "midyear" %}<div class="stamp">Checked out<br>{{ window_end_str }}</div>{% endif %}
     <h1>{% if first_name %}{{ first_name }}&rsquo;s Year in Books{% else %}Your Year in Books{% endif %}</h1>
+    {% if theme == "holiday" %}
+    <svg class="ornament" viewBox="0 0 300 26" aria-hidden="true">
+      <g stroke="currentColor" stroke-width="1" fill="none">
+        <line x1="0" y1="13" x2="108" y2="13"/><line x1="192" y1="13" x2="300" y2="13"/>
+        <line x1="150" y1="3" x2="150" y2="23"/>
+        <line x1="141.3" y1="8" x2="158.7" y2="18"/><line x1="141.3" y1="18" x2="158.7" y2="8"/>
+        <path d="M146 4.5 L150 7.5 L154 4.5 M146 21.5 L150 18.5 L154 21.5"/>
+      </g>
+      <g fill="currentColor">
+        <path d="M120 13 L125 12 L126 7 L127 12 L132 13 L127 14 L126 19 L125 14 Z"/>
+        <path d="M168 13 L173 12 L174 7 L175 12 L180 13 L175 14 L174 19 L173 14 Z"/>
+        <circle cx="112" cy="13" r="1.5"/><circle cx="188" cy="13" r="1.5"/>
+      </g>
+    </svg>
+    {% endif %}
     <div class="date">{{ window_start_str }} <span>&mdash;</span> {{ window_end_str }}</div>
+    {% if theme == "midyear" %}
+    {% set hs = [78, 92, 70, 100, 84, 64, 88, 96, 74, 82, 94, 68, 100, 76, 86] %}
+    {% set ws = [14, 18, 12, 22, 16, 13, 20, 15, 24, 14, 17, 19, 12, 21, 16, 18, 13] %}
+    {% set cs = ['--teal', '--sun', '--accent', '--sky', '--leaf', '--plum', '--ink', '--sun', '--teal', '--accent', '--sky'] %}
+    <div class="shelf" aria-hidden="true">{% for i in range(64) %}<div class="sp{% if i % 23 == 11 %} lean{% endif %}" style="height: {{ hs[i % hs|length] }}%; width: {{ ws[i % ws|length] }}px; background-color: var({{ cs[i % cs|length] }})"></div>{% endfor %}</div>
+    {% endif %}
   </header>
 
   {% if stats_strip %}

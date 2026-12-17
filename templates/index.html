@@ -35,6 +35,11 @@
         <div class="date-range">
           <label>Start<input type="date" id="start-date"></label>
           <label>End<input type="date" id="end-date"></label>
+          <label>Style<select id="theme">
+            <option value="classic">Classic</option>
+            <option value="holiday">Holiday / year-end</option>
+            <option value="midyear">Mid-year library</option>
+          </select></label>
         </div>
         <button id="stats-btn" class="action-btn">Generate</button>
       </div>
@@ -105,6 +110,7 @@
     const previews = document.getElementById("previews");
     const startDateInput = document.getElementById("start-date");
     const endDateInput = document.getElementById("end-date");
+    const themeSelect = document.getElementById("theme");
 
     function toDateInputValue(date) {
       const y = date.getFullYear();
@@ -229,7 +235,8 @@
 
       setBusy(true);
 
-      const body = (startDate && endDate) ? { start_date: startDate, end_date: endDate } : undefined;
+      const body = { theme: themeSelect.value };
+      if (startDate && endDate) { body.start_date = startDate; body.end_date = endDate; }
       const res = await postJSON("/generate-stats", body);
       setBusy(false);
 

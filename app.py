@@ -175,6 +175,9 @@ def generate_stats():
     first_name = (_read_config().get("first_name") or "").strip() or None
 
     body = request.get_json(silent=True) or {}
+    theme = body.get("theme") or "classic"
+    if theme not in goodreads_stats.THEMES:
+        return jsonify({"error": f"unknown style: {theme}"}), 400
     start_date_str = (body.get("start_date") or "").strip()
     end_date_str = (body.get("end_date") or "").strip()
 
@@ -196,7 +199,7 @@ def generate_stats():
     try:
         result = goodreads_stats.generate(
             csv_path, OUTPUT_DIR, window_start=window_start, window_end=window_end,
-            first_name=first_name,
+            first_name=first_name, theme=theme,
         )
     except Exception as e:
         logging.exception("Stats generation failed")

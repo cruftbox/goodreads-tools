@@ -30,6 +30,8 @@ from fix_bookhive_read_dates import clean_isbn
 # -------- constants --------
 
 EXPORT_GLOB = "goodreads_library_export*.csv"
+# Report designs. "classic" is the original; the others restyle the same layout.
+THEMES = ("classic", "holiday", "midyear")
 GOOGLE_BOOKS_URL = "https://www.googleapis.com/books/v1/volumes"
 USER_AGENT = "Mozilla/5.0 (compatible; goodreads-tools/1.0)"
 
@@ -602,7 +604,7 @@ def _gridline_levels(max_books: int) -> list:
     return levels
 
 
-def render_html_report(stats: Stats, genre_data, output_path: Path) -> Path:
+def render_html_report(stats: Stats, genre_data, output_path: Path, theme: str = "classic") -> Path:
     """Render the full year-in-books as standalone HTML/CSS using Jinja2.
     Templated against year_in_books_report.html — editorial typographic
     design with Fraunces serif + Inter sans, warm cream palette, terracotta
@@ -732,6 +734,7 @@ def render_html_report(stats: Stats, genre_data, output_path: Path) -> Path:
         genre_aside=genre_aside,
         groups=groups,
         generated_str=today.strftime("%d %B %Y"),
+        theme=theme,
     )
     output_path = Path(output_path)
     output_path.write_text(html, encoding="utf-8")
@@ -747,6 +750,7 @@ def generate(
     window_start: Optional[datetime] = None,
     window_end: Optional[datetime] = None,
     first_name: Optional[str] = None,
+    theme: str = "classic",
 ) -> dict:
     """Generate the report. By default (no window_start/window_end) this is
     the rolling last-12-months view and always writes the fixed
@@ -757,7 +761,12 @@ def generate(
     date range and writes filenames suffixed with the range (e.g.
     `year_in_books_20260101-20260821.pdf`) so different custom ranges don't
     clobber each other on disk.
+
+    A theme other than "classic" restyles the report and adds its name to
+    the filenames (e.g. `year_in_books_holiday_social.png`).
     """
+    if theme not in THEMES:
+        raise ValueError(f"unknown theme {theme!r}; choose from {', '.join(THEMES)}")
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     cache_path = output_dir / "genres_cache.json"
@@ -770,6 +779,8 @@ def generate(
     else:
         stats = aggregate_last_12_months(books, today=today, first_name=first_name)
         basename = "year_in_books"
+    if theme != "classic":
+        basename = basename.replace("year_in_books", f"year_in_books_{theme}", 1)
 
     if stats.total_books == 0:
         genre_data = ([], 0)
@@ -780,7 +791,7 @@ def generate(
     # HTML is the single source of truth for design. PDF and PNGs are
     # rendered FROM the HTML via headless Chromium (Playwright).
     html_path = output_dir / f"{basename}.html"
-    render_html_report(stats, genre_data, html_path)
+    render_html_report(stats, genre_data, html_path, theme=theme)
     paths = {"html": html_path}
     try:
         paths.update(render_html_outputs(html_path, output_dir, basename=basename))
@@ -887,6 +898,8 @@ def main(argv: Optional[list] = None) -> int:
         "--end-date", metavar="YYYY-MM-DD",
         help="Custom range end (inclusive). Requires --start-date.",
     )
+    parser.add_argument("--theme", choices=THEMES, default="classic",
+                        help="Report design (default: classic).")
     args = parser.parse_args(argv)
 
     if bool(args.start_date) != bool(args.end_date):
@@ -925,6 +938,7 @@ def main(argv: Optional[list] = None) -> int:
     result = generate(
         csv_path, Path(args.output_dir),
         window_start=window_start, window_end=window_end, first_name=first_name,
+        theme=args.theme,
     )
     print(json.dumps(result, indent=2))
     return 0
