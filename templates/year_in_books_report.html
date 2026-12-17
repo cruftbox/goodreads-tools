@@ -528,6 +528,13 @@
     }
   }
 
+  /* PDF page breaks: keep headings with what follows them, and keep the
+     short genre list on one page. */
+  @media print {
+    .section-heading, .month-header { break-after: avoid; }
+    .genres-section { break-inside: avoid; }
+  }
+
   /* PDF page margins are outside <html>; @page paints them to match. */
   {% if theme == "holiday" %}@page { background: #0f3a2d; }{% elif theme == "midyear" %}@page { background: #fffdf7; }{% endif %}
 
