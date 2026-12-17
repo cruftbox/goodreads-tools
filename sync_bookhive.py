@@ -3,9 +3,11 @@
 
 Compares every buzz.bookhive.book record in your PDS with its row in the
 Goodreads export and updates status and rating where they differ. Books in
-the export that are not in BookHive are added when BookHive's catalog has an
-entry with the same Goodreads ID; the rest are listed in the report to add by
-hand.
+the export that are not in BookHive are added from BookHive's catalog, found
+by Goodreads ID or, failing that, by title and author (Goodreads gives every
+edition its own ID). A book is not added when the library already has the
+same catalog book or a record with the same title and author. The rest are
+listed in the report to add by hand.
 
 Field rules:
   status      read -> finished, currently-reading -> reading,
@@ -44,7 +46,7 @@ from pathlib import Path
 
 from config_loader import load_config
 from fix_bookhive_read_dates import (
-    COLLECTION, WRITE_DELAY, Export, Pds, _request, clean_isbn, export_date,
+    COLLECTION, WRITE_DELAY, Export, Pds, _request, clean_isbn, export_date, same_book,
 )
 
 BOOKHIVE = "https://bookhive.buzz/xrpc"
@@ -90,23 +92,30 @@ def desired_changes(value: dict, row: dict) -> dict:
     return out
 
 
-def catalog_lookup(row: dict) -> dict | None:
-    """Find the catalog book whose Goodreads ID equals the row's, or None."""
+def catalog_lookup(row: dict) -> tuple[dict | None, str]:
+    """Find the row's book in BookHive's catalog: (book, how it matched) or (None, "").
+
+    First by Goodreads ID. Goodreads gives every edition its own ID and the
+    catalog often holds a different edition, so failing that, the first search
+    result with the same title and author."""
     gr = row["Book Id"].strip()
     try:
         ids = _request("GET", f"{BOOKHIVE}/buzz.bookhive.getBookIdentifiers",
                        params={"goodreadsId": gr})["bookIdentifiers"]
         book = _request("GET", f"{BOOKHIVE}/buzz.bookhive.getBook",
                         params={"id": ids["hiveId"]})["book"]
-        return book
+        return book, "goodreadsId"
     except RuntimeError:
         pass
-    # The identifier index can lag the catalog; fall back to search, exact ID only.
+    # The identifier index can lag the catalog, so search too.
     res = _request("GET", f"{BOOKHIVE}/buzz.bookhive.searchBooks",
                    params={"q": f"{row['Title'].split('(')[0]} {row['Author']}", "limit": 25})
-    hits = [b for b in res.get("books", [])
-            if str((b.get("identifiers") or {}).get("goodreadsId")) == gr]
-    return hits[0] if len(hits) == 1 else None
+    books = res.get("books", [])
+    by_id = [b for b in books if str((b.get("identifiers") or {}).get("goodreadsId")) == gr]
+    if len(by_id) == 1:
+        return by_id[0], "goodreadsId"
+    by_title = [b for b in books if same_book(b.get("title"), b.get("authors"), row)]
+    return (by_title[0], "title+author") if by_title else (None, "")
 
 
 def new_record(row: dict, book: dict) -> dict:
@@ -180,12 +189,22 @@ def run(args) -> int:
             continue
         line = {"title": row["Title"], "rkey": "", "shelf": row["Exclusive Shelf"],
                 "changes": "", "action": ""}
-        book = catalog_lookup(row)
+        book, how = catalog_lookup(row)
+        have = book and next((r["value"] for r in records
+                              if r["value"].get("hiveId") == book["id"]
+                              or same_book(r["value"].get("title"), r["value"].get("authors"), row)),
+                             None)
         if not book:
-            line["action"] = "skip: no catalog entry with this Goodreads ID (add in BookHive)"
+            line["action"] = "skip: not found in BookHive's catalog (add in BookHive)"
+        elif have:
+            # Another edition is already in the library (often a Goodreads duplicate).
+            line["action"] = "skip: already in BookHive"
+            line["changes"] = f"as {have.get('title')}"
         else:
             rec = new_record(row, book)
             line["changes"] = f"new {rec['status'].split('#')[1]} {book['id']}"
+            if how == "title+author":
+                line["changes"] += f" (by title+author: {book['title']})"
             line["action"] = "add"
             creates.append((rec, line))
         report.append(line)
