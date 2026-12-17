@@ -64,12 +64,21 @@ def _request(method: str, url: str, *, params=None, body=None, token=None) -> di
         req.add_header("Content-Type", "application/json")
     if token:
         req.add_header("Authorization", f"Bearer {token}")
-    try:
-        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
-            return json.loads(resp.read() or b"{}")
-    except urllib.error.HTTPError as e:
-        detail = e.read().decode(errors="replace")
-        raise RuntimeError(f"{method} {url} -> HTTP {e.code}: {detail}") from None
+    # Reads retry on a timeout or dropped connection. Writes don't: a create
+    # that reached the server before the connection failed would run twice.
+    attempts = 3 if method == "GET" else 1
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+                return json.loads(resp.read() or b"{}")
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode(errors="replace")
+            raise RuntimeError(f"{method} {url} -> HTTP {e.code}: {detail}") from None
+        except (TimeoutError, urllib.error.URLError) as e:
+            if attempt == attempts:
+                raise
+            print(f"  retrying after {e} ({url.split('?')[0]})", file=sys.stderr)
+            time.sleep(2 * attempt)
 
 
 def resolve_pds(handle: str) -> tuple[str, str]:
